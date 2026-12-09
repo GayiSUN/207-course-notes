@@ -3,23 +3,6 @@ skinparam dpi 150
 skinparam classAttributeIconSize 0
 hide empty members
 
-' Your task (Chapter 8, Question 1): draw the UML class diagram for the library
-' specification — items, books, DVDs, reference-only items, members, librarians,
-' and holds.
-'
-' Define each type as a box, then connect them with the right arrows. One box
-' (Item) is filled in as an example — decide on the rest yourself. There is more
-' than one defensible answer.
-'
-' PlantUML cheat-sheet:
-'   interface Name { + method() : Type }
-'   abstract class Name { # field : Type }
-'   class Name { - field : Type }
-'   Parent    <|-- Child    ' generalization: Child extends Parent
-'   Interface <|.. Class    ' realization:    Class implements Interface
-' (Putting the parent/interface on the LEFT of the arrow keeps it on top, which
-'  is the convention used in these notes.)
-
 abstract class Item {
   - title : String
   - catalogueNumber : String
@@ -27,19 +10,76 @@ abstract class Item {
   + getCatalogueNumber() : String
 }
 
-' TODO: add boxes for Book and DVD. What differs between them — a whole class,
-'       or just the value of a loan-period field?
+interface Borrowable {
+  + getLoanPeriodDays() : int
+}
 
-' TODO: reference-only items cannot be borrowed at all. Decide how to say that
-'       in the diagram: a subclass, or an interface (e.g. "Borrowable") that
-'       only some items realize?
+class CirculatingItem {
+  - loanPeriodDays : int
+  + getLoanPeriodDays() : int
+}
 
-' TODO: add Member and Librarian. What do they have in common? Add the common
-'       supertype if you think one is warranted.
+class ReferenceItem
 
-' TODO: add whatever represents a hold, and connect it to the classes that need
-'       to know about it.
+class Catalog {
+  + findItem(catalogueNumber : String) : Optional<Item>
+  + addItem(item : Item) : void
+}
 
-' TODO: add the arrows between all of your types.
+class Member {
+  - memberNumber : String
+  - lateFeeBalance : BigDecimal
+  + waiveLateFee() : void
+}
 
+class MemberDirectory {
+  + findByNumber(memberNumber : String) : Optional<Member>
+}
+
+class Librarian {
+  + addItem(catalog : Catalog, item : Item) : void
+  + waiveLateFee(member : Member) : void
+}
+
+class CirculationDesk {
+  + borrow(member : Member, item : Borrowable, date : LocalDate) : Loan
+  + returnItem(item : Borrowable) : void
+  + isOnLoan(item : Borrowable) : boolean
+  + placeHold(member : Member, catalogueNumber : String) : Hold
+  + holdsFor(item : Borrowable) : List<Hold>
+}
+
+class Loan {
+  - dueDate : LocalDate
+  - returned : boolean
+  + isActive() : boolean
+  + markReturned() : void
+}
+
+class Hold
+
+Item <|-- CirculatingItem
+Item <|-- ReferenceItem
+Borrowable <|.. CirculatingItem
+Catalog "1" --> "0..*" Item : lists
+MemberDirectory "1" --> "0..*" Member : registers
+CirculationDesk --> Catalog : looks up items
+CirculationDesk "1" --> "0..*" Loan : records
+CirculationDesk "1" --> "0..*" Hold : keeps in order per item
+Loan "0..*" --> "1" Borrowable : item
+Loan "0..*" --> "1" Member : borrower
+Hold "0..*" --> "1" Borrowable : item
+Hold "0..*" --> "1" Member : requester
+Librarian ..> Catalog : adds items
+Librarian ..> Member : waives fees
+
+note right of CirculatingItem
+  Book loan period = 21 days
+  DVD loan period = 7 days
+end note
+
+note bottom of Loan
+  At most one active loan per item.
+  An overdue loan stays active until return.
+end note
 @enduml
